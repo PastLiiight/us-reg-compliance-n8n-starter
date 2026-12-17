@@ -2,7 +2,7 @@
 
 Auto-updated daily compliance calendar of **EO 12866 Significant Final Rules & Proposed Rules** from the official **U.S. Federal Register API v1** (`effective_on`, `comments_close_on`, CFR citations, dockets, and SHA-256 diff hashes).
 
-- **Updated (UTC):** `2026-12-17T16:42:29Z`
+- **Updated (UTC):** `2026-12-17T16:43:20Z`
 - **Lookback Window:** Last `60` days (`EO 12866 Significant Rules & Proposed Rules`)
 - **Tracked Significant Rules:** `30` | **Final Rules:** `18` | **Proposed Rules:** `12` | **Active Upcoming Deadlines:** `20`
 - **Hosted Apify Actor (128 MB, Pay-Per-Result, n8n/MCP ready):** [apify.com/zhengheee/us-reg-compliance-diff](https://apify.com/zhengheee/us-reg-compliance-diff)
