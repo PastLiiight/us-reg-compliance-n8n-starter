@@ -1,0 +1,35 @@
+name: Daily Compliance Deadlines Snapshot
+
+on:
+  schedule:
+    - cron: "45 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-reg-compliance-snapshot
+  cancel-in-progress: false
+
+jobs:
+  update-index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh LIVE-COMPLIANCE-DEADLINES.md
+        run: python update_index.py --output LIVE-COMPLIANCE-DEADLINES.md
+      - name: Commit snapshot changes if modified
+        run: |
+          git config user.name "PastLiiight"
+          git config user.email "249278322+PastLiiight@users.noreply.github.com"
+          if [ -n "$(git status --porcelain LIVE-COMPLIANCE-DEADLINES.md)" ]; then
+            git add LIVE-COMPLIANCE-DEADLINES.md
+            git commit -m "chore: update LIVE-COMPLIANCE-DEADLINES.md"
+            git push origin HEAD:main
+          else
+            echo "No compliance calendar changes detected."
+          fi

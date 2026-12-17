@@ -1,0 +1,192 @@
+{
+  "name": "Past Light — US Federal Register Compliance Deadlines Daily Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "pl-reg-schedule",
+      "name": "Daily Regulatory Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/zhengheee~us-reg-compliance-diff/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"documentTypes\": [\"RULE\", \"PRORULE\"],\n  \"onlySignificant\": true,\n  \"agencies\": [],\n  \"keywords\": \"\",\n  \"daysBack\": 7,\n  \"onlyUpcomingDeadlines\": false,\n  \"maxItems\": 40\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "pl-reg-apify",
+      "name": "Run Apify US Reg Compliance Diff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "priority-is-high",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "HIGH",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "pl-reg-if",
+      "name": "High Impact Compliance Rule?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r = $json;\nconst ags = Array.isArray(r.agencies) ? r.agencies.join(', ') : 'US Agency';\nconst cfr = Array.isArray(r.cfr_citations) && r.cfr_citations.length > 0 ? r.cfr_citations.join('; ') : 'n/a';\nconst flags = Array.isArray(r.signal_flags) ? r.signal_flags.join(', ') : '';\nconst nextDl = r.next_deadline_date ? `${r.next_deadline_date} (${r.next_deadline_days}d left)` : 'n/a';\nconst lines = [\n  `[REG ${r.priority || 'HIGH'}] [${r.document_type || 'Rule'}] ${r.title || r.document_number}`,\n  `Doc #: ${r.document_number || ''} | Published: ${r.publication_date || ''}`,\n  `Agencies: ${ags}`,\n  `Effective: ${r.effective_on || 'n/a'} | Comments Close: ${r.comments_close_on || 'n/a'} | Next Deadline: ${nextDl}`,\n  `CFR: ${cfr} | Signals: ${flags || 'SIGNIFICANT_RULE'}`,\n  `SHA-256: ${r.snapshot_sha256 || ''}`,\n  `Rule URL: ${r.html_url || ''}`\n];\nreturn {\n  json: {\n    document_number: r.document_number,\n    document_type: r.document_type,\n    significant: Boolean(r.significant),\n    priority: r.priority,\n    signal_flags: r.signal_flags || [],\n    title: r.title,\n    agencies: r.agencies || [],\n    publication_date: r.publication_date,\n    effective_on: r.effective_on,\n    comments_close_on: r.comments_close_on,\n    next_deadline_date: r.next_deadline_date,\n    next_deadline_days: r.next_deadline_days,\n    cfr_citations: r.cfr_citations || [],\n    snapshot_sha256: r.snapshot_sha256,\n    html_url: r.html_url,\n    alert_text: lines.join('\\n')\n  }\n};"
+      },
+      "id": "pl-reg-format",
+      "name": "Format Compliance Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ALERT_WEBHOOK_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.alert_text, document_number: $json.document_number, document_type: $json.document_type, significant: $json.significant, priority: $json.priority, signal_flags: $json.signal_flags, title: $json.title, agencies: $json.agencies, publication_date: $json.publication_date, effective_on: $json.effective_on, comments_close_on: $json.comments_close_on, next_deadline_date: $json.next_deadline_date, next_deadline_days: $json.next_deadline_days, cfr_citations: $json.cfr_citations, snapshot_sha256: $json.snapshot_sha256, html_url: $json.html_url }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "pl-reg-webhook",
+      "name": "Push Slack / Webhook Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Regulatory Check": {
+      "main": [
+        [
+          {
+            "node": "Run Apify US Reg Compliance Diff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify US Reg Compliance Diff": {
+      "main": [
+        [
+          {
+            "node": "High Impact Compliance Rule?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Impact Compliance Rule?": {
+      "main": [
+        [
+          {
+            "node": "Format Compliance Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Compliance Alert": {
+      "main": [
+        [
+          {
+            "node": "Push Slack / Webhook Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
